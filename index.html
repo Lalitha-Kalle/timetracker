@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Tracker</title>
+<style>
+  :root{
+    --bg:#f5f6f8;
+    --surface:#ffffff;
+    --surface-2:#f0f1f4;
+    --border:#e2e4e9;
+    --text:#1a1c22;
+    --text-dim:#6b7080;
+    --accent:#5b5ff0;
+    --accent-dim:#eceafd;
+    --danger:#e0554f;
+    --danger-dim:#fbe9e8;
+    --radius:12px;
+    --shadow:0 1px 3px rgba(20,20,40,0.06),0 1px 2px rgba(20,20,40,0.04);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#15161b;
+      --surface:#1d1f26;
+      --surface-2:#25272f;
+      --border:#33363f;
+      --text:#eceef2;
+      --text-dim:#9296a3;
+      --accent:#8b8ff8;
+      --accent-dim:#2a2960;
+      --danger:#ef6b65;
+      --danger-dim:#3a2222;
+      --shadow:0 1px 3px rgba(0,0,0,0.4),0 1px 2px rgba(0,0,0,0.3);
+      color-scheme: dark;
+    }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px;}
+  header.top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:8px;}
+  header.top h1{font-size:22px;margin:0;font-weight:700;}
+  header.top p{margin:2px 0 0;color:var(--text-dim);font-size:13.5px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);}
+  .grid-top{display:grid;grid-template-columns:1.3fr 2fr;gap:16px;margin-bottom:16px;}
+  @media (max-width:760px){.grid-top{grid-template-columns:1fr;}}
+
+  /* Timer card */
+  .timer-card{padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;}
+  .timer-display{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0.5px;}
+  .timer-display.idle{color:var(--text-dim);font-size:20px;font-weight:500;}
+  .timer-project{font-size:13px;color:var(--text-dim);display:flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0;}
+  select, input[type=text], input[type=date], input[type=time]{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:8px;
+    padding:9px 10px;
+    font-size:14px;
+    width:100%;
+  }
+  select:focus, input:focus{outline:2px solid var(--accent);outline-offset:1px;}
+  .timer-controls{display:flex;gap:8px;width:100%;max-width:280px;}
+  .timer-controls select{flex:1;}
+  button{
+    font-family:inherit;
+    border:none;
+    border-radius:8px;
+    padding:9px 16px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    transition:opacity .12s ease, transform .05s ease;
+  }
+  button:active{transform:scale(0.97);}
+  button.primary{background:var(--accent);color:#fff;}
+  button.danger{background:var(--danger);color:#fff;}
+  button.ghost{background:var(--surface-2);color:var(--text);}
+  button.small{padding:5px 10px;font-size:12.5px;}
+  button:disabled{opacity:0.45;cursor:not-allowed;}
+  button:hover{opacity:0.88;}
+
+  /* Stats card */
+  .stats-card{padding:20px;display:flex;flex-direction:column;justify-content:center;}
+  .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .stat{background:var(--surface-2);border-radius:10px;padding:14px 12px;text-align:center;}
+  .stat .val{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .stat .lbl{font-size:11.5px;color:var(--text-dim);margin-top:3px;text-transform:uppercase;letter-spacing:0.4px;}
+
+  section{margin-bottom:20px;}
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .section-head h2{font-size:15px;margin:0;font-weight:700;}
+
+  /* Projects */
+  .projects-card{padding:14px;}
+  .project-row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:8px;}
+  .project-row:hover{background:var(--surface-2);}
+  .project-row .name{flex:1;font-size:14px;font-weight:500;}
+  .project-row .time{font-size:12.5px;color:var(--text-dim);font-variant-numeric:tabular-nums;margin-right:4px;}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .swatch{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;}
+  .swatch.selected{border-color:var(--text);}
+  .add-project-form{display:flex;gap:8px;padding:10px 6px 4px;border-top:1px solid var(--border);margin-top:6px;flex-wrap:wrap;align-items:center;}
+  .add-project-form input{flex:1;min-width:120px;}
+
+  /* Chart */
+  .chart-card{padding:18px;}
+  .chart-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:12px;color:var(--text-dim);}
+  .chart-legend span{display:inline-flex;align-items:center;gap:5px;}
+
+  /* History */
+  .history-card{padding:8px 14px 14px;}
+  .day-group{margin-top:14px;}
+  .day-group h3{font-size:12.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin:0 0 6px;font-weight:600;}
+  .entry-row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:8px;font-size:13.5px;}
+  .entry-row:hover{background:var(--surface-2);}
+  .entry-row .name{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .entry-row .range{color:var(--text-dim);font-size:12.5px;font-variant-numeric:tabular-nums;}
+  .entry-row .dur{font-variant-numeric:tabular-nums;font-weight:600;width:64px;text-align:right;}
+  .entry-row .actions{display:flex;gap:4px;opacity:0;transition:opacity .1s;}
+  .entry-row:hover .actions{opacity:1;}
+  .icon-btn{background:transparent;padding:4px 6px;color:var(--text-dim);}
+  .icon-btn:hover{color:var(--text);background:var(--surface);}
+  .empty{color:var(--text-dim);font-size:13.5px;text-align:center;padding:24px 0;}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;}
+
+  dialog{
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    background:var(--surface);
+    color:var(--text);
+    padding:20px;
+    width:min(360px,90vw);
+    box-shadow:0 10px 40px rgba(0,0,0,0.25);
+  }
+  dialog::backdrop{background:rgba(0,0,0,0.4);}
+  dialog h3{margin:0 0 14px;font-size:16px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:4px;}
+  .field-row{display:flex;gap:8px;}
+  .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+  #fileImport{display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>⏱ Time Tracker</h1>
+      <p>Track hours spent per project, right from your browser.</p>
+    </div>
+    <div class="toolbar">
+      <button class="ghost small" id="btnExportJson">Export backup</button>
+      <button class="ghost small" id="btnExportCsv">Export CSV</button>
+      <button class="ghost small" id="btnImport">Import backup</button>
+      <input type="file" id="fileImport" accept="application/json">
+    </div>
+  </header>
+
+  <div class="grid-top">
+    <div class="card timer-card">
+      <div id="timerDisplay" class="timer-display idle">No timer running</div>
+      <div id="timerProjectLabel" class="timer-project" style="display:none"></div>
+      <div class="timer-controls" id="timerControls">
+        <select id="timerProjectSelect"></select>
+        <button class="primary" id="btnStart">Start</button>
+      </div>
+      <button class="danger" id="btnStop" style="display:none;width:100%;max-width:280px;">Stop</button>
+    </div>
+
+    <div class="card stats-card">
+      <div class="stats-row">
+        <div class="stat"><div class="val" id="statToday">0h 0m</div><div class="lbl">Today</div></div>
+        <div class="stat"><div class="val" id="statWeek">0h 0m</div><div class="lbl">This week</div></div>
+        <div class="stat"><div class="val" id="statMonth">0h 0m</div><div class="lbl">This month</div></div>
+      </div>
+      <div class="stats-row" style="margin-top:12px;">
+        <div class="stat"><div class="val" id="statProjects">0</div><div class="lbl">Projects</div></div>
+        <div class="stat"><div class="val" id="statEntries">0</div><div class="lbl">Sessions logged</div></div>
+        <div class="stat"><div class="val" id="statAvg">0h 0m</div><div class="lbl">Avg / day (7d)</div></div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="section-head"><h2>Projects</h2></div>
+    <div class="card projects-card">
+      <div id="projectList"></div>
+      <div class="add-project-form">
+        <input type="text" id="newProjectName" placeholder="New project name">
+        <button class="primary small" id="btnAddProject">Add</button>
+      </div>
+      <div class="swatches" id="colorSwatches"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Last 7 days</h2></div>
+    <div class="card chart-card">
+      <svg id="chartSvg" width="100%" height="180" viewBox="0 0 700 180" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="chart-legend" id="chartLegend"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>History</h2>
+      <button class="ghost small" id="btnAddEntry">+ Add entry manually</button>
+    </div>
+    <div class="card history-card">
+      <div id="historyList"></div>
+    </div>
+  </section>
+
+</div>
+
+<dialog id="entryDialog">
+  <h3 id="dialogTitle">Add entry</h3>
+  <div class="field">
+    <label>Project</label>
+    <select id="dlgProject"></select>
+  </div>
+  <div class="field">
+    <label>Date</label>
+    <input type="date" id="dlgDate">
+  </div>
+  <div class="field field-row">
+    <div style="flex:1">
+      <label>Start time</label>
+      <input type="time" id="dlgStart">
+    </div>
+    <div style="flex:1">
+      <label>End time</label>
+      <input type="time" id="dlgEnd">
+    </div>
+  </div>
+  <div class="dialog-actions">
+    <button class="ghost small" id="dlgCancel" type="button">Cancel</button>
+    <button class="primary small" id="dlgSave" type="button">Save</button>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "timetracker_data_v1";
+  var COLORS = ["#5b5ff0","#e0554f","#2ea678","#d9a441","#3b8de0","#c249b0","#5aa6a0","#e07a3b"];
+
+  var state = load();
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return { projects: [], entries: [], running: null };
+  }
+  function save(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+  function uid(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  }
+
+  // ---------- date helpers ----------
+  function ymd(date){
+    var y=date.getFullYear(), m=String(date.getMonth()+1).padStart(2,"0"), d=String(date.getDate()).padStart(2,"0");
+    return y+"-"+m+"-"+d;
+  }
+  function startOfDay(date){ var d=new Date(date); d.setHours(0,0,0,0); return d; }
+  function startOfWeek(date){
+    var d = startOfDay(date);
+    var day = d.getDay(); // 0=Sun
+    var diff = (day===0? -6 : 1) - day; // Monday as start
+    d.setDate(d.getDate()+diff);
+    return d;
+  }
+  function startOfMonth(date){ var d=startOfDay(date); d.setDate(1); return d; }
+  function fmtDuration(ms){
+    if(ms<0) ms=0;
+    var totalMin = Math.round(ms/60000);
+    var h = Math.floor(totalMin/60), m = totalMin%60;
+    return h+"h "+m+"m";
+  }
+  function fmtTime(ts){
+    return new Date(ts).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  }
+  function fmtClock(ms){
+    var totalSec = Math.floor(ms/1000);
+    var h=Math.floor(totalSec/3600), m=Math.floor((totalSec%3600)/60), s=totalSec%60;
+    return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  }
+
+  function projectById(id){ return state.projects.find(function(p){return p.id===id;}); }
+  function entryDuration(e){
+    var end = e.end || (state.running && state.running.entryId===e.id ? Date.now() : e.start);
+    return end - e.start;
+  }
+
+  // ---------- seed default projects on first run ----------
+  if(state.projects.length===0 && state.entries.length===0){
+    state.projects.push({id:uid(), name:"General", color:COLORS[0]});
+    save();
+  }
+
+  // ---------- rendering ----------
+  var els = {
+    timerDisplay: document.getElementById("timerDisplay"),
+    timerProjectLabel: document.getElementById("timerProjectLabel"),
+    timerProjectSelect: document.getElementById("timerProjectSelect"),
+    btnStart: document.getElementById("btnStart"),
+    btnStop: document.getElementById("btnStop"),
+    timerControls: document.getElementById("timerControls"),
+    statToday: document.getElementById("statToday"),
+    statWeek: document.getElementById("statWeek"),
+    statMonth: document.getElementById("statMonth"),
+    statProjects: document.getElementById("statProjects"),
+    statEntries: document.getElementById("statEntries"),
+    statAvg: document.getElementById("statAvg"),
+    projectList: document.getElementById("projectList"),
+    newProjectName: document.getElementById("newProjectName"),
+    btnAddProject: document.getElementById("btnAddProject"),
+    colorSwatches: document.getElementById("colorSwatches"),
+    chartSvg: document.getElementById("chartSvg"),
+    chartLegend: document.getElementById("chartLegend"),
+    historyList: document.getElementById("historyList"),
+    btnAddEntry: document.getElementById("btnAddEntry"),
+    entryDialog: document.getElementById("entryDialog"),
+    dialogTitle: document.getElementById("dialogTitle"),
+    dlgProject: document.getElementById("dlgProject"),
+    dlgDate: document.getElementById("dlgDate"),
+    dlgStart: document.getElementById("dlgStart"),
+    dlgEnd: document.getElementById("dlgEnd"),
+    dlgCancel: document.getElementById("dlgCancel"),
+    dlgSave: document.getElementById("dlgSave"),
+    btnExportJson: document.getElementById("btnExportJson"),
+    btnExportCsv: document.getElementById("btnExportCsv"),
+    btnImport: document.getElementById("btnImport"),
+    fileImport: document.getElementById("fileImport")
+  };
+
+  var selectedColor = COLORS[0];
+  var editingEntryId = null;
+
+  function renderColorSwatches(){
+    els.colorSwatches.innerHTML = "";
+    COLORS.forEach(function(c){
+      var s = document.createElement("div");
+      s.className = "swatch" + (c===selectedColor ? " selected":"");
+      s.style.background = c;
+      s.title = c;
+      s.addEventListener("click", function(){
+        selectedColor = c;
+        renderColorSwatches();
+      });
+      els.colorSwatches.appendChild(s);
+    });
+  }
+
+  function renderProjectSelects(){
+    var opts = state.projects.map(function(p){
+      return '<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>';
+    }).join("");
+    els.timerProjectSelect.innerHTML = opts || '<option value="">No projects</option>';
+    els.dlgProject.innerHTML = opts || '<option value="">No projects</option>';
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function projectTotals(fromDate, toDate){
+    var totals = {};
+    state.entries.forEach(function(e){
+      if(e.start >= fromDate.getTime() && e.start < toDate.getTime()){
+        totals[e.projectId] = (totals[e.projectId]||0) + entryDuration(e);
+      }
+    });
+    return totals;
+  }
+  function sumTotals(totals){
+    return Object.values(totals).reduce(function(a,b){return a+b;},0);
+  }
+
+  function renderProjects(){
+    var weekTotals = projectTotals(startOfWeek(new Date()), new Date(Date.now()+86400000));
+    els.projectList.innerHTML = "";
+    if(state.projects.length===0){
+      els.projectList.innerHTML = '<div class="empty">No projects yet — add one below.</div>';
+    }
+    state.projects.forEach(function(p){
+      var row = document.createElement("div");
+      row.className = "project-row";
+      var ms = weekTotals[p.id]||0;
+      row.innerHTML =
+        '<span class="dot" style="background:'+p.color+'"></span>' +
+        '<span class="name">'+escapeHtml(p.name)+'</span>' +
+        '<span class="time">'+fmtDuration(ms)+' this wk</span>' +
+        '<button class="icon-btn small" data-act="quickstart" data-id="'+p.id+'" title="Start timer">▶</button>' +
+        '<button class="icon-btn small" data-act="delproj" data-id="'+p.id+'" title="Delete project">✕</button>';
+      els.projectList.appendChild(row);
+    });
+  }
+
+  function renderTimer(){
+    if(state.running){
+      var proj = projectById(state.running.projectId);
+      els.timerDisplay.classList.remove("idle");
+      els.timerDisplay.textContent = fmtClock(Date.now() - state.running.start);
+      els.timerProjectLabel.style.display = "flex";
+      els.timerProjectLabel.innerHTML = proj ? '<span class="dot" style="background:'+proj.color+'"></span>'+escapeHtml(proj.name) : "";
+      els.timerControls.style.display = "none";
+      els.btnStop.style.display = "block";
+    } else {
+      els.timerDisplay.classList.add("idle");
+      els.timerDisplay.textContent = "No timer running";
+      els.timerProjectLabel.style.display = "none";
+      els.timerControls.style.display = "flex";
+      els.btnStop.style.display = "none";
+    }
+  }
+
+  function renderStats(){
+    var now = new Date();
+    var todayTotal = sumTotals(projectTotals(startOfDay(now), new Date(now.getTime()+86400000)));
+    var weekTotal = sumTotals(projectTotals(startOfWeek(now), new Date(now.getTime()+86400000)));
+    var monthTotal = sumTotals(projectTotals(startOfMonth(now), new Date(now.getTime()+86400000)));
+    els.statToday.textContent = fmtDuration(todayTotal);
+    els.statWeek.textContent = fmtDuration(weekTotal);
+    els.statMonth.textContent = fmtDuration(monthTotal);
+    els.statProjects.textContent = state.projects.length;
+    els.statEntries.textContent = state.entries.length;
+
+    var sevenAgo = new Date(now); sevenAgo.setDate(sevenAgo.getDate()-6); sevenAgo = startOfDay(sevenAgo);
+    var last7 = sumTotals(projectTotals(sevenAgo, new Date(now.getTime()+86400000)));
+    els.statAvg.textContent = fmtDuration(last7/7);
+  }
+
+  function renderChart(){
+    var days = [];
+    var today = startOfDay(new Date());
+    for(var i=6;i>=0;i--){
+      var d = new Date(today); d.setDate(d.getDate()-i);
+      days.push(d);
+    }
+    var maxTotal = 0;
+    var dayData = days.map(function(d){
+      var next = new Date(d.getTime()+86400000);
+      var totals = projectTotals(d, next);
+      var total = sumTotals(totals);
+      if(total>maxTotal) maxTotal = total;
+      return {date:d, totals:totals, total:total};
+    });
+    if(maxTotal===0) maxTotal = 3600000; // 1h default scale
+
+    var svgW = 700, svgH = 180;
+    var padBottom = 22, padTop = 10;
+    var chartH = svgH - padBottom - padTop;
+    var barW = 46;
+    var gap = (svgW - barW*7) / 8;
+
+    var svgParts = [];
+    dayData.forEach(function(dd, idx){
+      var x = gap + idx*(barW+gap);
+      var yCursor = svgH - padBottom;
+      var projIds = Object.keys(dd.totals);
+      if(projIds.length===0){
+        // draw faint empty tick
+      }
+      projIds.forEach(function(pid){
+        var proj = projectById(pid);
+        var val = dd.totals[pid];
+        var h = (val/maxTotal) * chartH;
+        if(h < 1 && val>0) h = 1;
+        yCursor -= h;
+        svgParts.push('<rect x="'+x+'" y="'+yCursor+'" width="'+barW+'" height="'+h+'" fill="'+(proj?proj.color:"#999")+'" rx="2"></rect>');
+      });
+      var label = dd.date.toLocaleDateString([], {weekday:"short"});
+      svgParts.push('<text x="'+(x+barW/2)+'" y="'+(svgH-6)+'" text-anchor="middle" font-size="11" fill="var(--text-dim)">'+label+'</text>');
+    });
+
+    els.chartSvg.innerHTML = svgParts.join("");
+
+    // legend: projects with time in last 7 days
+    var totalsAll = {};
+    dayData.forEach(function(dd){
+      Object.keys(dd.totals).forEach(function(pid){
+        totalsAll[pid] = (totalsAll[pid]||0) + dd.totals[pid];
+      });
+    });
+    var legendItems = Object.keys(totalsAll).map(function(pid){
+      var proj = projectById(pid);
+      if(!proj) return "";
+      return '<span><span class="dot" style="background:'+proj.color+'"></span>'+escapeHtml(proj.name)+' — '+fmtDuration(totalsAll[pid])+'</span>';
+    }).join("");
+    els.chartLegend.innerHTML = legendItems || '<span style="color:var(--text-dim)">No activity in the last 7 days yet.</span>';
+  }
+
+  function renderHistory(){
+    var sorted = state.entries.slice().sort(function(a,b){return b.start-a.start;});
+    els.historyList.innerHTML = "";
+    if(sorted.length===0){
+      els.historyList.innerHTML = '<div class="empty">No sessions logged yet. Start a timer or add an entry manually.</div>';
+      return;
+    }
+    var groups = {};
+    var order = [];
+    sorted.forEach(function(e){
+      var key = ymd(new Date(e.start));
+      if(!groups[key]){ groups[key]=[]; order.push(key); }
+      groups[key].push(e);
+    });
+    order.forEach(function(key){
+      var dayDiv = document.createElement("div");
+      dayDiv.className = "day-group";
+      var dateObj = new Date(key+"T00:00:00");
+      var label = dateObj.toLocaleDateString([], {weekday:"long", month:"short", day:"numeric"});
+      var dayTotal = groups[key].reduce(function(s,e){return s+entryDuration(e);},0);
+      var h3 = document.createElement("h3");
+      h3.textContent = label + " · " + fmtDuration(dayTotal);
+      dayDiv.appendChild(h3);
+      groups[key].forEach(function(e){
+        var proj = projectById(e.projectId);
+        var row = document.createElement("div");
+        row.className = "entry-row";
+        var running = state.running && state.running.entryId===e.id;
+        row.innerHTML =
+          '<span class="dot" style="background:'+(proj?proj.color:"#999")+'"></span>' +
+          '<span class="name">'+(proj?escapeHtml(proj.name):"(deleted project)")+'</span>' +
+          '<span class="range">'+fmtTime(e.start)+' – '+(running? "now" : fmtTime(e.end))+'</span>' +
+          '<span class="dur">'+fmtDuration(entryDuration(e))+'</span>' +
+          '<span class="actions">' +
+            (running? "" : '<button class="icon-btn" data-act="editentry" data-id="'+e.id+'" title="Edit">✎</button>') +
+            (running? "" : '<button class="icon-btn" data-act="delentry" data-id="'+e.id+'" title="Delete">✕</button>') +
+          '</span>';
+        dayDiv.appendChild(row);
+      });
+      els.historyList.appendChild(dayDiv);
+    });
+  }
+
+  function renderAll(){
+    renderProjectSelects();
+    renderProjects();
+    renderTimer();
+    renderStats();
+    renderChart();
+    renderHistory();
+  }
+
+  // ---------- timer tick ----------
+  setInterval(function(){
+    if(state.running){
+      els.timerDisplay.textContent = fmtClock(Date.now() - state.running.start);
+    }
+  }, 1000);
+
+  // periodic light refresh of stats/chart/history while running, so "now" durations stay fresh
+  setInterval(function(){
+    if(state.running){
+      renderStats();
+      renderChart();
+    }
+  }, 30000);
+
+  // ---------- actions ----------
+  els.btnStart.addEventListener("click", function(){
+    var pid = els.timerProjectSelect.value;
+    if(!pid) return;
+    if(state.running) return;
+    var entry = {id:uid(), projectId:pid, start:Date.now(), end:null};
+    state.entries.push(entry);
+    state.running = {projectId:pid, start:entry.start, entryId:entry.id};
+    save();
+    renderAll();
+  });
+
+  els.btnStop.addEventListener("click", function(){
+    if(!state.running) return;
+    var entry = state.entries.find(function(e){return e.id===state.running.entryId;});
+    if(entry) entry.end = Date.now();
+    state.running = null;
+    save();
+    renderAll();
+  });
+
+  els.btnAddProject.addEventListener("click", function(){
+    var name = els.newProjectName.value.trim();
+    if(!name) return;
+    state.projects.push({id:uid(), name:name, color:selectedColor});
+    els.newProjectName.value = "";
+    save();
+    renderAll();
+  });
+  els.newProjectName.addEventListener("keydown", function(ev){
+    if(ev.key==="Enter") els.btnAddProject.click();
+  });
+
+  els.projectList.addEventListener("click", function(ev){
+    var btn = ev.target.closest("button[data-act]");
+    if(!btn) return;
+    var act = btn.dataset.act, id = btn.dataset.id;
+    if(act==="quickstart"){
+      if(state.running) return;
+      var entry = {id:uid(), projectId:id, start:Date.now(), end:null};
+      state.entries.push(entry);
+      state.running = {projectId:id, start:entry.start, entryId:entry.id};
+      save(); renderAll();
+    } else if(act==="delproj"){
+      if(!confirm("Delete this project and all its logged sessions?")) return;
+      if(state.running && state.running.projectId===id){ state.running=null; }
+      state.entries = state.entries.filter(function(e){return e.projectId!==id;});
+      state.projects = state.projects.filter(function(p){return p.id!==id;});
+      save(); renderAll();
+    }
+  });
+
+  els.historyList.addEventListener("click", function(ev){
+    var btn = ev.target.closest("button[data-act]");
+    if(!btn) return;
+    var act = btn.dataset.act, id = btn.dataset.id;
+    if(act==="delentry"){
+      if(!confirm("Delete this session?")) return;
+      state.entries = state.entries.filter(function(e){return e.id!==id;});
+      save(); renderAll();
+    } else if(act==="editentry"){
+      openDialog(id);
+    }
+  });
+
+  function openDialog(entryId){
+    editingEntryId = entryId || null;
+    var e = entryId ? state.entries.find(function(x){return x.id===entryId;}) : null;
+    els.dialogTitle.textContent = e ? "Edit entry" : "Add entry";
+    var now = new Date();
+    var startD = e ? new Date(e.start) : now;
+    var endD = e ? new Date(e.end||e.start) : now;
+    els.dlgProject.value = e ? e.projectId : (state.projects[0]?state.projects[0].id:"");
+    els.dlgDate.value = ymd(startD);
+    els.dlgStart.value = String(startD.getHours()).padStart(2,"0")+":"+String(startD.getMinutes()).padStart(2,"0");
+    els.dlgEnd.value = String(endD.getHours()).padStart(2,"0")+":"+String(endD.getMinutes()).padStart(2,"0");
+    els.entryDialog.showModal();
+  }
+
+  els.btnAddEntry.addEventListener("click", function(){
+    if(state.projects.length===0){ alert("Add a project first."); return; }
+    openDialog(null);
+  });
+  els.dlgCancel.addEventListener("click", function(){ els.entryDialog.close(); });
+
+  els.dlgSave.addEventListener("click", function(){
+    var pid = els.dlgProject.value;
+    var dateStr = els.dlgDate.value;
+    var startStr = els.dlgStart.value;
+    var endStr = els.dlgEnd.value;
+    if(!pid || !dateStr || !startStr || !endStr) return;
+    var start = new Date(dateStr+"T"+startStr+":00").getTime();
+    var end = new Date(dateStr+"T"+endStr+":00").getTime();
+    if(end <= start){ alert("End time must be after start time."); return; }
+    if(editingEntryId){
+      var e = state.entries.find(function(x){return x.id===editingEntryId;});
+      if(e){ e.projectId=pid; e.start=start; e.end=end; }
+    } else {
+      state.entries.push({id:uid(), projectId:pid, start:start, end:end});
+    }
+    save();
+    els.entryDialog.close();
+    renderAll();
+  });
+
+  // ---------- export / import ----------
+  els.btnExportJson.addEventListener("click", function(){
+    var blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+    downloadBlob(blob, "timetracker-backup-"+ymd(new Date())+".json");
+  });
+
+  els.btnExportCsv.addEventListener("click", function(){
+    var rows = [["Project","Date","Start","End","Duration (hours)"]];
+    state.entries.slice().sort(function(a,b){return a.start-b.start;}).forEach(function(e){
+      var proj = projectById(e.projectId);
+      var end = e.end || Date.now();
+      rows.push([
+        proj?proj.name:"(deleted)",
+        ymd(new Date(e.start)),
+        fmtTime(e.start),
+        e.end?fmtTime(e.end):"(running)",
+        (entryDuration(e)/3600000).toFixed(2)
+      ]);
+    });
+    var csv = rows.map(function(r){
+      return r.map(function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; }).join(",");
+    }).join("\n");
+    var blob = new Blob([csv], {type:"text/csv"});
+    downloadBlob(blob, "timetracker-export-"+ymd(new Date())+".csv");
+  });
+
+  function downloadBlob(blob, filename){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  els.btnImport.addEventListener("click", function(){ els.fileImport.click(); });
+  els.fileImport.addEventListener("change", function(ev){
+    var file = ev.target.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var data = JSON.parse(reader.result);
+        if(!data.projects || !data.entries) throw new Error("bad format");
+        if(!confirm("Import will replace your current data. Continue?")) return;
+        state = data;
+        state.running = null;
+        save();
+        renderAll();
+      }catch(err){
+        alert("Could not read that file — it doesn't look like a valid backup.");
+      }
+    };
+    reader.readAsText(file);
+    els.fileImport.value = "";
+  });
+
+  // ---------- init ----------
+  renderColorSwatches();
+  renderAll();
+
+})();
+</script>
+</body>
+</html>
